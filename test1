@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>EURIS → GeoJSON Converter</title>
+<style>
+    body { font-family: monospace; padding: 20px; background: #111; color: #0f0; }
+    pre { white-space: pre-wrap; word-wrap: break-word; }
+    #download { margin-top: 20px; padding: 10px 20px; background: #0f0; color: #111; cursor: pointer; border: none; }
+</style>
+</head>
+<body>
+
+<h2>Live GeoJSON Output</h2>
+<pre id="output">Lade Daten…</pre>
+<button id="download">GeoJSON herunterladen</button>
+
+<script>
+async function convert() {
+    const url = "https://www.eurisportal.eu/api/AISTracks/GetTrack?trackId=52731";
+
+    try {
+        const response = await fetch(url, { headers: { "accept": "text/json" } });
+
+        if (!response.ok) {
+            throw new Error("Fehler beim Abruf: " + response.status);
+        }
+
+        const data = await response.json();
+
+        if (!data.track || !Array.isArray(data.track)) {
+            throw new Error("Ungültiges EURIS-Format");
+        }
+
+        // ---------- GEOJSON erstellen ----------
+        const geojson = {
+            "type": "Feature",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": data.track.map(p => [p.lon, p.lat])
+            },
+            "properties": {
+                "trackId": data.trackId || null,
+                "from": data.from || null,
+                "to": data.to || null,
+                "source": "EURIS AIS API"
+            }
+        };
+
+        const text = JSON.stringify(geojson, null, 2);
+        document.getElementById("output").textContent = text;
+
+        // Download-Button aktivieren
+        document.getElementById("download").onclick = function() {
+            const blob = new Blob([text], { type: "application/json" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "track.geojson";
+            link.click();
+        };
+
+    } catch (err) {
+        document.getElementById("output").textContent =
+            "❌ Fehler: " + err.message + "\n\n" +
+            "Stelle sicher, dass du eine gültige trackId verwendest.";
+    }
+}
+
+convert();
+</script>
+
+</body>
+</html>
